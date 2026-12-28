@@ -8,12 +8,12 @@ from src.utils.embedding_model import load_embedding_model
 
 
 @lru_cache(maxsize=1)
-def load_keyword_model():
+def load_keyword_model() -> KeyBERT:
     embedding_model = load_embedding_model()
     return KeyBERT(model=cast(Any, embedding_model))
 
 
-def preprocess_text(text):
+def preprocess_text(text: str) -> str:
 
     # Fix words split across PDF line breaks
     text = re.sub(r"(\w+)-\s+(\w+)", r"\1\2", text)
@@ -24,11 +24,10 @@ def preprocess_text(text):
     return text.strip()
 
 
-def clean_phrase(phrase):
+def clean_phrase(phrase: str) -> str:
 
     words = phrase.lower().strip().split()
 
-    # Remove generic words from phrase boundaries
     removable_words = {
         "new",
         "following",
@@ -52,7 +51,6 @@ def clean_phrase(phrase):
     while words and words[-1] in removable_words:
         words.pop()
 
-    # Remove generic sentence-context prefixes
     while len(words) > 1 and words[0] == "table":
         words.pop(0)
 
@@ -62,7 +60,10 @@ def clean_phrase(phrase):
     return " ".join(words)
 
 
-def extract_keywords(retrieved_chunks, top_n=10):
+def extract_keywords(
+    retrieved_chunks: list[dict[str, Any]],
+    top_n: int = 10
+) -> list[tuple[str, float]]:
 
     text = " ".join(
         chunk["text"] for chunk in retrieved_chunks
@@ -100,7 +101,6 @@ def extract_keywords(retrieved_chunks, top_n=10):
         if any(len(word) < 2 for word in words):
             continue
 
-        # Confirm that the cleaned phrase occurs in the PDF text
         pattern = (
             r"(?<!\w)"
             + r"[\s-]+".join(map(re.escape, words))
