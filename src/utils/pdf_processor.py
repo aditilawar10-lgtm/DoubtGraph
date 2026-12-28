@@ -17,15 +17,24 @@ def extract_text_from_pdf(pdf_path):
 
     doc = pymupdf.open(pdf_path)
 
-    for page_number, page in enumerate(doc, start=1):
+    try:
+        for page_index in range(doc.page_count):
 
-        text = page.get_text("text")
+            page = doc.load_page(page_index)
 
-        extracted_pages.append({
-            "page_number": page_number,
-            "text": text.strip()
-        })
+            page_number = page_index + 1
 
-    doc.close()
+            text = page.get_text("text", sort=True)
+
+            if not isinstance(text, str):
+                raise TypeError("PDF text extraction did not return a string.")
+
+            extracted_pages.append({
+                "page_number": page_number,
+                "text": text.strip()
+            })
+
+    finally:
+        doc.close()
 
     return extracted_pages

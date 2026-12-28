@@ -13,6 +13,7 @@ from src.utils.vector_store import (
 )
 from src.utils.llm_service import generate_answer
 from src.utils.keyword_extractor import extract_keywords
+from src.utils.concept_graph import build_concept_graph
 
 
 # -----------------------------------
@@ -47,6 +48,22 @@ uploaded_file = st.file_uploader(
     "Upload your academic PDF",
     type=["pdf"]
 )
+
+# Forget the old PDF if the file was changed or removed
+current_file = uploaded_file.file_id if uploaded_file else None
+
+if st.session_state.get("file_id") != current_file:
+    for key in [
+        "file_id",
+        "index",
+        "chunks",
+        "model",
+        "pdf_name",
+        "answer",
+        "sources",
+        "keywords"
+    ]:
+        st.session_state.pop(key, None)
 
 
 # -----------------------------------
@@ -95,6 +112,9 @@ if uploaded_file is not None:
                 st.session_state["chunks"] = chunks
                 st.session_state["model"] = model
                 st.session_state["pdf_name"] = uploaded_file.name
+                st.session_state["file_id"] = uploaded_file.file_id
+
+                st.session_state.pop("answer", None)
 
                 st.success("PDF processed successfully!")
 
@@ -116,6 +136,10 @@ if "index" in st.session_state:
 
     st.header("Ask Your Question")
 
+    st.caption(
+        f"Answering from: {st.session_state['pdf_name']}"
+    )
+
     question = st.text_input(
         "Enter your academic question"
     )
@@ -127,6 +151,8 @@ if "index" in st.session_state:
             st.warning("Please enter a question.")
 
         else:
+
+            st.session_state.pop("answer", None)
 
             with st.spinner("Finding relevant information..."):
 
@@ -150,12 +176,22 @@ if "index" in st.session_state:
                         top_k=3
                     )
 
+                    # Check whether relevant information was found
+                    if not results:
+
+                        st.warning(
+                            "No relevant information found in the uploaded PDF. "
+                            "Try asking a question related to your study material."
+                        )
+
+                        st.stop()
+
                     # Extract keywords
                     keywords = extract_keywords(
                         results,
                         top_n=10
                     )
-
+                    
                     # Generate answer
                     answer = generate_answer(
                         question,
@@ -163,12 +199,48 @@ if "index" in st.session_state:
                         keywords
                     )
 
-                    st.divider()
-
-                    st.subheader("DoubtGraph Answer")
-
-                    st.markdown(answer)
+                    st.session_state["answer"] = answer
+                    st.session_state["sources"] = results
+                    st.session_state["keywords"] = keywords
 
                 except Exception as error:
 
-                    st.error(f"Unable to generate answer: {error}")
+                    st.error(
+                        f"Unable to generate answer: {error}"
+                    )
+
+
+    # -----------------------------------
+    # DISPLAY ANSWER
+    # -----------------------------------
+
+    if "answer" in st.session_state:
+
+        st.divider()
+
+        st.subheader("DoubtGraph Answer")
+
+        st.markdown(
+            st.session_state["answer"]
+        )
+
+        sources = st.session_state["sources"]
+
+        # -----------------------------------
+        # CONCEPT GRAPH
+        # -----------------------------------
+
+        st.subheader("Concept Graph")
+
+        st.caption(
+            "Lines join terms that appear in the same sentence."
+        )
+
+        st.graphviz_chart(
+            build_concept_graph(
+                st.session_state["keywords"],
+                sources
+            )
+        )
+
+          

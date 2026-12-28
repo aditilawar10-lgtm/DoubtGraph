@@ -1,4 +1,4 @@
-def create_chunks(extracted_pages, chunk_size=500, overlap=100):
+def create_chunks(extracted_pages, chunk_size=150, overlap=30):
 
     chunks = []
 
@@ -23,6 +23,9 @@ def create_chunks(extracted_pages, chunk_size=500, overlap=100):
                     "text": chunk_text,
                     "page_number": page_number
                 })
+
+            if end >= len(words):
+                break
 
             start += chunk_size - overlap
 
