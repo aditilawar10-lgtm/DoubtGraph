@@ -186,12 +186,12 @@ if "index" in st.session_state:
 
                         st.stop()
 
-                    # Extract keywords
+                    # Extract keywords (matches extract_keywords(chunks, top_k=...))
                     keywords = extract_keywords(
                         results,
-                        top_n=10
+                        top_k=15
                     )
-                    
+
                     # Generate answer
                     answer = generate_answer(
                         question,
@@ -236,11 +236,20 @@ if "index" in st.session_state:
             "Lines join terms that appear in the same sentence."
         )
 
-        st.graphviz_chart(
-            build_concept_graph(
-                st.session_state["keywords"],
-                sources
-            )
+        dot_graph = build_concept_graph(
+            st.session_state.get("keywords", []),
+            sources,
+            max_nodes=12
         )
 
-          
+        if dot_graph == "graph { }":
+            st.info(
+                "Not enough co-occurring concepts in the top chunks to draw a graph."
+            )
+            kw_terms = [
+                term for term, _ in st.session_state.get("keywords", [])
+            ]
+            if kw_terms:
+                st.write("Extracted keywords:", ", ".join(kw_terms))
+        else:
+            st.graphviz_chart(dot_graph)
